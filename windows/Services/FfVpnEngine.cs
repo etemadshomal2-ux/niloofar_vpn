@@ -13,11 +13,13 @@ public sealed record CountryOption(string Code, string Name, int Servers)
 public sealed class FfVpnEngine : IDisposable
 {
     private static readonly Regex CountryLine = new(
-        @"^\s*([A-Z]{2,3})\s+(.+?)\s+(\d+)\s+servers?,\s+\d+\s+cit(?:y|ies)(?:\s+\(locked\))?\s*$",
+        @"^\s*(?:\d{2}:\d{2}:\d{2}\s+)?([A-Z]{2,3})\s+(.+?)\s{2,}(\d+)\s+servers?,\s+\d+\s+cit(?:y|ies)(?:\s+\(locked\))?\s*$",
         RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.Multiline);
 
     private Process? _process;
     private string? _activeToken;
+    private int _socksPort;
+    private int _httpPort;
     private readonly object _processLock = new();
 
     public event Action<string>? LogReceived;
@@ -31,6 +33,8 @@ public sealed class FfVpnEngine : IDisposable
                 return _process is { HasExited: false };
         }
     }
+
+    public int HttpPort => _httpPort;
 
     public static IReadOnlyList<CountryOption> ParseCountries(string output)
     {
@@ -95,13 +99,20 @@ public sealed class FfVpnEngine : IDisposable
         if (IsRunning)
             throw new InvalidOperationException("موتور از قبل در حال اجرا است.");
 
+        await StopAsync();
+        _socksPort = ReserveLoopbackPort();
+        do
+        {
+            _httpPort = ReserveLoopbackPort();
+        } while (_httpPort == _socksPort);
+
         var startInfo = CreateStartInfo(enginePath);
         startInfo.ArgumentList.Add("--session-token");
         startInfo.ArgumentList.Add(sessionToken);
         startInfo.ArgumentList.Add("--socks");
-        startInfo.ArgumentList.Add("127.0.0.1:1080");
+        startInfo.ArgumentList.Add($"127.0.0.1:{_socksPort}");
         startInfo.ArgumentList.Add("--http");
-        startInfo.ArgumentList.Add(WindowsProxyManager.LocalHttpProxy);
+        startInfo.ArgumentList.Add($"127.0.0.1:{_httpPort}");
 
         if (!string.IsNullOrWhiteSpace(countryCode))
         {
@@ -128,8 +139,8 @@ public sealed class FfVpnEngine : IDisposable
             process.BeginOutputReadLine();
             process.BeginErrorReadLine();
 
-            await WaitForHttpListenerAsync(process, cancellationToken);
-            return await VerifyTunnelTrafficAsync(cancellationToken);
+            await WaitForHttpListenerAsync(process, _httpPort, cancellationToken);
+            return await VerifyTunnelTrafficAsync(_httpPort, cancellationToken);
         }
         catch
         {
@@ -193,7 +204,17 @@ public sealed class FfVpnEngine : IDisposable
         };
     }
 
-    private async Task WaitForHttpListenerAsync(Process process, CancellationToken cancellationToken)
+    private static int ReserveLoopbackPort()
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        return ((IPEndPoint)listener.LocalEndpoint).Port;
+    }
+
+    private static async Task WaitForHttpListenerAsync(
+        Process process,
+        int httpPort,
+        CancellationToken cancellationToken)
     {
         var deadline = DateTime.UtcNow.AddSeconds(50);
         while (DateTime.UtcNow < deadline)
@@ -205,7 +226,7 @@ public sealed class FfVpnEngine : IDisposable
             using var client = new TcpClient();
             try
             {
-                await client.ConnectAsync("127.0.0.1", 1081, cancellationToken);
+                await client.ConnectAsync(IPAddress.Loopback, httpPort, cancellationToken);
                 return;
             }
             catch (SocketException)
@@ -217,11 +238,12 @@ public sealed class FfVpnEngine : IDisposable
         throw new TimeoutException("موتور در ۵۰ ثانیه پورت HTTP محلی را آماده نکرد.");
     }
 
-    private static async Task<string> VerifyTunnelTrafficAsync(CancellationToken cancellationToken)
+    private static async Task<string> VerifyTunnelTrafficAsync(int httpPort, CancellationToken cancellationToken)
     {
+        var proxyAddress = $"http://127.0.0.1:{httpPort}";
         using var handler = new HttpClientHandler
         {
-            Proxy = new WebProxy("http://127.0.0.1:1081"),
+            Proxy = new WebProxy(proxyAddress),
             UseProxy = true
         };
         using var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(20) };
@@ -242,9 +264,10 @@ public sealed class FfVpnEngine : IDisposable
                 using var response = await client.GetAsync(endpoint, cancellationToken);
                 response.EnsureSuccessStatusCode();
                 var result = (await response.Content.ReadAsStringAsync(cancellationToken)).Trim();
-                if (result.Length is > 0 and < 128)
+                if (IPAddress.TryParse(result, out _))
                     return result;
-                lastError = new InvalidDataException("پاسخ بررسی اتصال معتبر نبود.");
+
+                lastError = new InvalidDataException("سرویس بررسی، نشانی IP معتبر برنگرداند.");
             }
             catch (Exception exception) when (
                 exception is HttpRequestException or TaskCanceledException or InvalidDataException)
