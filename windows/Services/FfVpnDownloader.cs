@@ -31,6 +31,26 @@ public static class FfVpnDownloader
             System.Text.Encoding.ASCII.GetBytes(expectedHex.ToLowerInvariant()));
     }
 
+    public static async Task<bool> IsInstalledAndVerifiedAsync(CancellationToken cancellationToken = default)
+    {
+        if (!File.Exists(EnginePath))
+            return false;
+
+        try
+        {
+            var installedHash = await ComputeFileSha256Async(EnginePath, cancellationToken);
+            return string.Equals(installedHash, EngineSha256, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (IOException)
+        {
+            return false;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
     public static async Task<string> EnsureInstalledAsync(
         IProgress<double>? progress = null,
         CancellationToken cancellationToken = default)
