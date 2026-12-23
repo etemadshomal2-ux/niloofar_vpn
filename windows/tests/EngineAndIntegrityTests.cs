@@ -34,6 +34,14 @@ public sealed class EngineAndIntegrityTests
     }
 
     [Fact]
+    public void PinnedEngineDigest_IsAValidSha256Value()
+    {
+        Assert.Equal(64, FfVpnDownloader.EngineSha256.Length);
+        Assert.All(FfVpnDownloader.EngineSha256, character =>
+            Assert.True(Uri.IsHexDigit(character)));
+    }
+
+    [Fact]
     public void VerifySha256_AcceptsExpectedDigestAndRejectsTampering()
     {
         var content = System.Text.Encoding.UTF8.GetBytes("known test payload");
