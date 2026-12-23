@@ -12,6 +12,7 @@ public partial class MainWindow : Window
     private bool _isConnected;
     private bool _isBusy;
     private bool _allowClose;
+    private bool _proxyRecoveryFailed;
 
     public MainWindow()
     {
@@ -31,8 +32,9 @@ public partial class MainWindow : Window
         }
         catch (Exception exception)
         {
+            _proxyRecoveryFailed = true;
             AppendLog($"بازیابی تنظیمات پروکسی ناموفق بود: {exception.Message}");
-            SetStatus("نیازمند بررسی", "بازیابی تنظیمات قبلی Windows ناموفق بود.", Colors.DarkRed);
+            SetStatus("نیازمند بررسی", "تنظیمات پروکسی قبلی بازیابی نشده؛ تا رفع مشکل اتصال غیرفعال است.", Colors.DarkRed);
         }
 
         RefreshProfiles();
@@ -129,6 +131,12 @@ public partial class MainWindow : Window
         if (_isBusy || _isConnected)
             return;
 
+        if (_proxyRecoveryFailed)
+        {
+            SetStatus("اتصال غیرفعال است", "ابتدا بازیابی پروکسی قبلی باید با موفقیت انجام شود.", Colors.DarkRed);
+            return;
+        }
+
         if (ProfileCombo.SelectedItem is not FirefoxProfile profile)
         {
             SetStatus("حساب Firefox پیدا نشد", "ابتدا در مرورگر Firefox وارد حساب شو و دوباره پروفایل‌ها را بازخوانی کن.", Colors.DarkOrange);
@@ -146,7 +154,7 @@ public partial class MainWindow : Window
             var exitIp = await _engine.StartAsync(enginePath, profile.SessionToken, countryCode);
             try
             {
-                _proxyManager.EnableSystemProxy();
+                _proxyManager.EnableSystemProxy(_engine.HttpPort);
             }
             catch
             {
@@ -235,11 +243,11 @@ public partial class MainWindow : Window
     }
 
     private void OnEngineLogReceived(string line) =>
-        Dispatcher.BeginInvoke(() => AppendLog(line));
+        Dispatcher.InvokeAsync(() => AppendLog(line));
 
     private void OnEngineExited(int exitCode)
     {
-        Dispatcher.BeginInvoke(() =>
+        Dispatcher.InvokeAsync(() =>
         {
             if (!_isConnected)
                 return;
@@ -270,7 +278,8 @@ public partial class MainWindow : Window
     private void UpdateControls()
     {
         DownloadButton.IsEnabled = !_isBusy && !_isConnected;
-        ConnectButton.IsEnabled = !_isBusy && !_isConnected && ProfileCombo.SelectedItem is FirefoxProfile;
+        ConnectButton.IsEnabled = !_isBusy && !_isConnected && !_proxyRecoveryFailed &&
+                                  ProfileCombo.SelectedItem is FirefoxProfile;
         DisconnectButton.IsEnabled = !_isBusy && _isConnected;
         ProfileCombo.IsEnabled = !_isBusy && !_isConnected;
         CountryCombo.IsEnabled = !_isBusy && !_isConnected;
