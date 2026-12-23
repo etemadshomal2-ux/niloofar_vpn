@@ -1,0 +1,114 @@
+name: Build Niloofar VPN for Windows
+
+on:
+  push:
+    branches:
+      - windows-port
+    tags:
+      - "windows-v*"
+  pull_request:
+    branches:
+      - main
+      - windows-port
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and test Windows x64
+    runs-on: windows-2022
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 10 LTS
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Restore
+        run: dotnet restore windows/tests/NiloofarVPN.Windows.Tests.csproj
+
+      - name: Run unit tests
+        run: dotnet test windows/tests/NiloofarVPN.Windows.Tests.csproj --no-restore -c Release --logger "console;verbosity=normal"
+
+      - name: Publish self-contained Windows x64
+        run: dotnet publish windows/NiloofarVPN.Windows.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o artifacts/publish
+
+      - name: Prepare release package
+        shell: pwsh
+        run: |
+          Copy-Item windows/README.md artifacts/publish/README.txt
+          Copy-Item README.windows.fa.md artifacts/publish/README-fa.txt
+          $exe = Get-Item artifacts/publish/NiloofarVPN.exe
+          if ($exe.Length -lt 1000000) {
+            throw "Published executable is unexpectedly small."
+          }
+          $hash = Get-FileHash $exe.FullName -Algorithm SHA256
+          "$($hash.Hash.ToLowerInvariant())  NiloofarVPN.exe" | Set-Content artifacts/publish/SHA256SUMS.txt
+          Compress-Archive -Path artifacts/publish/* -DestinationPath artifacts/NiloofarVPN-Windows-x64.zip -Force
+          Get-Item artifacts/NiloofarVPN-Windows-x64.zip | Format-List Name,Length
+
+      - name: Upload Windows executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: NiloofarVPN-Windows-x64-exe
+          path: artifacts/publish/NiloofarVPN.exe
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload Windows package
+        uses: actions/upload-artifact@v4
+        with:
+          name: NiloofarVPN-Windows-x64
+          path: artifacts/NiloofarVPN-Windows-x64.zip
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload checksums
+        uses: actions/upload-artifact@v4
+        with:
+          name: NiloofarVPN-Windows-x64-checksums
+          path: artifacts/publish/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
+
+  release:
+    name: Publish Windows release
+    if: startsWith(github.ref, 'refs/tags/windows-v')
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download package
+        uses: actions/download-artifact@v4
+        with:
+          name: NiloofarVPN-Windows-x64
+          path: release-assets
+
+      - name: Download executable
+        uses: actions/download-artifact@v4
+        with:
+          name: NiloofarVPN-Windows-x64-exe
+          path: release-assets
+
+      - name: Download checksums
+        uses: actions/download-artifact@v4
+        with:
+          name: NiloofarVPN-Windows-x64-checksums
+          path: release-assets
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Niloofar VPN Windows ${{ github.ref_name }}
+          generate_release_notes: true
+          files: |
+            release-assets/NiloofarVPN-Windows-x64.zip
+            release-assets/NiloofarVPN.exe
+            release-assets/SHA256SUMS.txt
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
