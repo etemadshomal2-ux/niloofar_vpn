@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <AssemblyName>NiloofarVPN</AssemblyName>
+    <RootNamespace>NiloofarVPN.Windows</RootNamespace>
+    <Version>0.1.0</Version>
+    <Product>Niloofar VPN for Windows</Product>
+    <Description>Windows desktop client using Firefox IP Protection through a local HTTP CONNECT proxy.</Description>
+    <Company>Community build</Company>
+    <Copyright>Copyright © Niloofar VPN contributors</Copyright>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+</Project>
