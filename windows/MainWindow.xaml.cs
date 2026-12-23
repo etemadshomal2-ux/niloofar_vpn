@@ -38,14 +38,14 @@ public partial class MainWindow : Window
         }
 
         RefreshProfiles();
-        if (File.Exists(FfVpnDownloader.EnginePath))
+        if (await FfVpnDownloader.IsInstalledAndVerifiedAsync())
         {
             EngineText.Text = $"موتور بررسی‌شده: Firefox VPN {FfVpnDownloader.EngineVersion}";
             await RefreshCountriesAsync();
         }
         else
         {
-            EngineText.Text = "موتور هنوز دریافت نشده است.";
+            EngineText.Text = "موتور نصب نیست یا اعتبار SHA-256 آن تأیید نشد؛ برای دریافت امن کلیک کن.";
         }
     }
 
