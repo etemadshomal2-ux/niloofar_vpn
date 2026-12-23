@@ -6,9 +6,6 @@ namespace NiloofarVPN.Windows.Services;
 
 public sealed class WindowsProxyManager
 {
-    public const string LocalHttpProxy = "127.0.0.1:1081";
-    public const string DefaultProxyServer = "http=127.0.0.1:1081;https=127.0.0.1:1081";
-
     private const string InternetSettingsPath = @"Software\Microsoft\Windows\CurrentVersion\Internet Settings";
     private const int InternetOptionSettingsChanged = 39;
     private const int InternetOptionRefresh = 37;
@@ -30,8 +27,11 @@ public sealed class WindowsProxyManager
             Restore();
     }
 
-    public void EnableSystemProxy()
+    public void EnableSystemProxy(int httpPort)
     {
+        if (httpPort is < 1 or > 65535)
+            throw new ArgumentOutOfRangeException(nameof(httpPort));
+
         Directory.CreateDirectory(_stateDirectory);
         if (!File.Exists(_snapshotPath))
         {
@@ -45,9 +45,12 @@ public sealed class WindowsProxyManager
         try
         {
             using var settings = OpenSettings(writable: true);
+            var proxyAddress = $"127.0.0.1:{httpPort}";
             settings.SetValue("ProxyEnable", 1, RegistryValueKind.DWord);
-            settings.SetValue("ProxyServer", DefaultProxyServer, RegistryValueKind.String);
+            settings.SetValue("ProxyServer", $"http={proxyAddress};https={proxyAddress}", RegistryValueKind.String);
             settings.SetValue("ProxyOverride", "<local>", RegistryValueKind.String);
+            settings.SetValue("AutoDetect", 0, RegistryValueKind.DWord);
+            settings.DeleteValue("AutoConfigURL", throwOnMissingValue: false);
             NotifyInternetSettingsChanged();
         }
         catch
@@ -71,6 +74,8 @@ public sealed class WindowsProxyManager
             RestoreValue(settings, "ProxyEnable", snapshot.ProxyEnable, RegistryValueKind.DWord);
             RestoreValue(settings, "ProxyServer", snapshot.ProxyServer, RegistryValueKind.String);
             RestoreValue(settings, "ProxyOverride", snapshot.ProxyOverride, RegistryValueKind.String);
+            RestoreValue(settings, "AutoDetect", snapshot.AutoDetect, RegistryValueKind.DWord);
+            RestoreValue(settings, "AutoConfigURL", snapshot.AutoConfigUrl, RegistryValueKind.String);
         }
 
         NotifyInternetSettingsChanged();
@@ -80,10 +85,18 @@ public sealed class WindowsProxyManager
     private static ProxySnapshot Capture()
     {
         using var settings = OpenSettings(writable: false);
-        var enabled = settings.GetValue("ProxyEnable") is int value && value != 0;
+        var enabled = ReadDword(settings, "ProxyEnable");
         var server = settings.GetValue("ProxyServer") as string;
         var bypass = settings.GetValue("ProxyOverride") as string;
-        return new ProxySnapshot(enabled, server, bypass);
+        var autoDetect = ReadDword(settings, "AutoDetect");
+        var autoConfigUrl = settings.GetValue("AutoConfigURL") as string;
+        return new ProxySnapshot(enabled, server, bypass, autoDetect, autoConfigUrl);
+    }
+
+    private static int ReadDword(RegistryKey key, string name)
+    {
+        var value = key.GetValue(name);
+        return value is int integer && integer != 0 ? 1 : 0;
     }
 
     private static RegistryKey OpenSettings(bool writable)
@@ -123,5 +136,10 @@ public sealed class WindowsProxyManager
         IntPtr buffer,
         int bufferLength);
 
-    private sealed record ProxySnapshot(bool ProxyEnable, string? ProxyServer, string? ProxyOverride);
+    private sealed record ProxySnapshot(
+        int ProxyEnable,
+        string? ProxyServer,
+        string? ProxyOverride,
+        int AutoDetect,
+        string? AutoConfigUrl);
 }
