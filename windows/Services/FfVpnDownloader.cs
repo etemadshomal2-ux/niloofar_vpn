@@ -7,7 +7,7 @@ namespace NiloofarVPN.Windows.Services;
 public static class FfVpnDownloader
 {
     public const string EngineVersion = "1.1.2";
-    public const string EngineSha256 = "e39153b0015bc7ff7341c4b76a667d0cf987d3c65c89e70be843fb0be2a374";
+    public const string EngineSha256 = "e39153b0015bc7ff7342d0d0431681f6f9b2175febc5eebd5fa251adea6b548c";
     public const string EngineUrl = "https://github.com/FossilizedProgrammer/firefox-vpn-go/releases/download/v1.1.2/ffvpn-windows-amd64.exe";
 
     private static readonly HttpClient Client = new(new HttpClientHandler
