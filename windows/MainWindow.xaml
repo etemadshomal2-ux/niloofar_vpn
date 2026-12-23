@@ -66,7 +66,7 @@
         <Border Grid.Row="1" Background="#FFF5E7" BorderBrush="#EBD6B7" BorderThickness="1" CornerRadius="12" Padding="14" Margin="0,0,0,16">
             <StackPanel>
                 <TextBlock Text="مهم: این نسخه VPN تمام‌سیستمی نیست" FontWeight="Bold" Foreground="#805A2A" FontSize="14"/>
-                <TextBlock Text="هسته فعلی فقط اتصال‌های TCP را از طریق پروکسی HTTP CONNECT عبور می‌دهد. برنامه پروکسی Windows را برای برنامه‌های سازگار فعال می‌کند؛ ترافیک UDP، بازی‌ها و همه برنامه‌ها تضمین نمی‌شوند. سرویس Guardian نیز به اشتراک معتبر Mozilla VPN و منطقه پشتیبانی‌شده نیاز دارد."
+                <TextBlock Text="این ابزار یک کلاینت غیررسمی است. هسته فعلی فقط اتصال‌های TCP را از طریق پروکسی HTTP CONNECT عبور می‌دهد. برنامه پروکسی Windows را برای برنامه‌های سازگار فعال می‌کند؛ UDP و همه برنامه‌ها پوشش داده نمی‌شوند. سرویس Guardian نیز به اشتراک معتبر Mozilla VPN و منطقه پشتیبانی‌شده نیاز دارد."
                            Foreground="#805A2A" FontSize="12" TextWrapping="Wrap" Margin="0,5,0,0"/>
             </StackPanel>
         </Border>
@@ -112,7 +112,7 @@
                             <ComboBox x:Name="ProfileCombo" DisplayMemberPath="Name" MinHeight="38"/>
                             <Button Grid.Column="1" Content="بازخوانی" Click="RefreshProfiles_Click" Padding="12,7" Margin="8,0,0,0"/>
                         </Grid>
-                        <TextBlock Text="توکن نشست فقط از فایل signedInUser.json پروفایل‌های قابل‌خواندن شناسایی می‌شود؛ در این نسخه در برنامه ذخیره نمی‌شود." Style="{StaticResource Muted}" Margin="0,7,0,0"/>
+                        <TextBlock Text="توکن از فایل signedInUser.json خوانده و در تنظیمات برنامه ذخیره نمی‌شود. موتور فعلی آن را به‌عنوان آرگومان فرایند می‌گیرد؛ برنامه‌های دارای مجوز مشاهده فرایند ممکن است آن را ببینند. از حساب Windows مشترک استفاده نکن." Style="{StaticResource Muted}" Margin="0,7,0,0"/>
                         <TextBlock Text="کشور خروجی" Style="{StaticResource Muted}" Margin="0,16,0,6"/>
                         <ComboBox x:Name="CountryCombo" MinHeight="38"/>
                         <TextBlock Text="انتخاب خودکار یعنی انتخاب پیشنهادی سرویس. فهرست کشورها ممکن است با وضعیت حساب و سرویس تغییر کند." Style="{StaticResource Muted}" Margin="0,7,0,0"/>
@@ -123,7 +123,7 @@
                 <Border Background="{StaticResource CardBrush}" CornerRadius="16" Padding="18" Margin="0,0,0,14">
                     <StackPanel>
                         <TextBlock Text="کنترل اتصال" Style="{StaticResource SectionTitle}"/>
-                        <Button x:Name="DownloadButton" Content="دریافت / بررسی موتور رسمی" Click="Download_Click" HorizontalAlignment="Stretch" Margin="0,0,0,10"/>
+                        <Button x:Name="DownloadButton" Content="دریافت / بررسی موتور Firefox IP Protection" Click="Download_Click" HorizontalAlignment="Stretch" Margin="0,0,0,10"/>
                         <Button x:Name="ConnectButton" Content="اتصال و فعال‌سازی پروکسی Windows" Click="Connect_Click" HorizontalAlignment="Stretch" Margin="0,0,0,10"/>
                         <Button x:Name="DisconnectButton" Content="قطع اتصال و بازیابی تنظیمات قبلی" Click="Disconnect_Click" HorizontalAlignment="Stretch" Background="#7C8982" IsEnabled="False" Margin="0"/>
                         <TextBlock x:Name="EngineText" Text="موتور هنوز دریافت نشده است." Style="{StaticResource Muted}" Margin="0,14,0,0"/>
