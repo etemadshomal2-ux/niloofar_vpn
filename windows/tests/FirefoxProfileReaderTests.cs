@@ -20,7 +20,10 @@ public sealed class FirefoxProfileReaderTests
     public void ParseSessionToken_ReadsOnlyAccountDataSessionToken()
     {
         const string token = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
-        var json = $$"""{"accountData":{"sessionToken":"{{token}}"}}""";
+        var json = System.Text.Json.JsonSerializer.Serialize(new
+        {
+            accountData = new { sessionToken = token }
+        });
         Assert.Equal(token, FirefoxProfileReader.ParseSessionToken(json));
     }
 
